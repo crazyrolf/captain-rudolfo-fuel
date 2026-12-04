@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Captain Rudolfo – Fuel Calculator</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1018;--panel:#151e2b;--line:#29384b;--text:#edf3fa;--muted:#9aabc0;--accent:#e0a52b;--green:#76d39a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#1b2b40 0,#0b1018 58%);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--text);padding:24px}
+main{width:min(100%,560px);margin:30px auto}
+header{text-align:center;margin-bottom:22px}
+.kicker{color:var(--accent);font-size:.78rem;font-weight:800;letter-spacing:.18em}
+h1{font-size:clamp(1.8rem,6vw,2.5rem);line-height:1.1;margin:8px 0}
+header p{color:var(--muted);margin:8px 0}
+.card{background:rgba(21,30,43,.96);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 18px 55px #0006}
+.field{margin:0 0 17px}
+label{display:block;font-weight:650;margin-bottom:7px}
+small,.hint{color:var(--muted);font-size:.85rem}
+input{width:100%;padding:13px 14px;border:1px solid #40516a;border-radius:10px;background:#0d1520;color:var(--text);font:inherit;outline:none}
+input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #e0a52b22}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.result{margin-top:22px;padding:20px;border-radius:14px;background:#0d1722;border:1px solid #35465b}
+.result-label{color:var(--muted);font-size:.9rem}
+.big{font-size:2.5rem;line-height:1.15;font-weight:850;color:var(--green);margin:4px 0 12px}
+.stats{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+button{width:100%;margin-top:15px;padding:13px;border:0;border-radius:10px;background:var(--accent);color:#17130a;font:700 1rem system-ui;cursor:pointer}
+button:hover{filter:brightness(1.08)}
+.note{margin:16px 2px 0;color:var(--muted);font-size:.82rem}
+footer{text-align:center;color:#718198;font-size:.8rem;margin:18px}
+@media(max-width:440px){body{padding:14px}.card{padding:17px}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">CAPTAIN RUDOLFO · SIM RACING</div>
+  <h1>⛽ Fuel Calculator</h1>
+  <p>Deinen Kraftstoffbedarf fürs Rennen berechnen</p>
+</header>
+<section class="card">
+  <div class="field">
+    <label for="consumption">Verbrauch pro Runde (Liter)</label>
+    <input id="consumption" type="number" min="0" step="0.01" value="3.2" inputmode="decimal">
+  </div>
+  <div class="field">
+    <label for="duration">Geplante Renndauer (Minuten)</label>
+    <input id="duration" type="number" min="1" step="1" value="30" inputmode="numeric">
+  </div>
+  <div class="field">
+    <label for="laptime">Durchschnittliche Rundenzeit (MM:SS)</label>
+    <input id="laptime" type="text" value="1:45" placeholder="z. B. 1:45" inputmode="numeric">
+  </div>
+  <div class="grid">
+    <div class="field">
+      <label for="reserve">Reserve (Runden)</label>
+      <input id="reserve" type="number" min="0" step="1" value="2" inputmode="numeric">
+    </div>
+    <div class="field">
+      <label for="buffer">Zusatzpuffer (Liter)</label>
+      <input id="buffer" type="number" min="0" step="0.1" value="5" inputmode="decimal">
+    </div>
+  </div>
+  <div class="hint">Tipp: Verwende den durchschnittlichen Rennverbrauch und eine realistische Rundenzeit.</div>
+  <div class="result" aria-live="polite">
+    <div class="result-label">Empfohlene Startmenge (auf 0,5 Liter aufgerundet)</div>
+    <div class="big" id="fuel">—</div>
+    <div class="stats"><span>Geschätzte Rennrunden</span><strong id="laps">—</strong></div>
+    <div class="stats"><span>Kraftstoff ohne Reserve</span><strong id="base">—</strong></div>
+    <div class="stats"><span>Reserve inkl. Puffer</span><strong id="extra">—</strong></div>
+  </div>
+  <button type="button" id="copy">Ergebnis kopieren</button>
+  <div class="note" id="message">Berechnung: Renndauer ÷ Rundenzeit × Verbrauch, plus Rundenreserve und Literpuffer.</div>
+</section>
+<footer>Captain Rudolfo · Fuel Calculator</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const number = id => Number(String($(id).value).replace(",", "."));
+const fmt = n => n.toLocaleString("de-DE",{minimumFractionDigits:1,maximumFractionDigits:1});
+let lastResult = "";
+function calculate(){
+  const c=number("consumption"), d=number("duration"), r=number("reserve"), b=number("buffer");
+  const m=String($("laptime").value).trim().match(/^(\d{1,2}):([0-5]?\d)$/);
+  if(![c,d,r,b].every(Number.isFinite)||c<=0||d<=0||r<0||b<0||!m){
+    $("fuel").textContent="Eingaben prüfen";
+    $("laps").textContent="—";$("base").textContent="—";$("extra").textContent="—";
+    lastResult="";return;
+  }
+  const seconds=Number(m[1])*60+Number(m[2]);
+  if(seconds<=0){$("fuel").textContent="Rundenzeit prüfen";lastResult="";return;}
+  const laps=d*60/seconds;
+  const base=c*laps;
+  const reserveFuel=c*r+b;
+  const exact=base+reserveFuel;
+  const recommended=Math.ceil(exact*2)/2;
+  $("fuel").textContent=fmt(recommended)+" Liter";
+  $("laps").textContent=fmt(laps);
+  $("base").textContent=fmt(base)+" Liter";
+  $("extra").textContent=fmt(reserveFuel)+" Liter";
+  lastResult=`Captain Rudolfo Fuel Calculator: ${fmt(recommended)} Liter Startmenge für ${d} Minuten. Verbrauch ${fmt(c)} l/Runde, Rundenzeit ${m[1]}:${m[2]}, geschätzte Runden ${fmt(laps)}, Reserve ${r} Runden + ${fmt(b)} Liter Puffer.`;
+}
+["consumption","duration","laptime","reserve","buffer"].forEach(id=>$(id).addEventListener("input",calculate));
+$("copy").addEventListener("click",async()=>{
+  if(!lastResult){$("message").textContent="Bitte zuerst alle Eingaben prüfen.";return;}
+  try{await navigator.clipboard.writeText(lastResult);$("message").textContent="Ergebnis wurde kopiert.";}
+  catch(e){$("message").textContent=lastResult;}
+});
+calculate();
+</script>
+</body>
+</html>
